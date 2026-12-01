@@ -316,28 +316,23 @@ function renderTabelPelanggaran() {
         let catatan = r.catatan_pelanggaran || r.keterangan || '-';
         let penanganan = r.tindak_lanjut || r.penanganan || '-';
         
-        // Mengambil data penginput
+        // Ambil data penginput
         let oleh = String(r.diinput_oleh || r.dicatat_oleh || r.petugas || 'BK').trim();
 
-        // LOGIKA BARU: Membuat Badge Khusus untuk OSIS
+        // LOGIKA BADGE (LABEL) UNTUK OSIS & GURU BK
         let badgeOleh = '';
         if (oleh.includes('[OSIS]')) {
-            // Label warna kuning untuk OSIS
             badgeOleh = `<span class="bg-yellow-100 text-yellow-800 border border-yellow-300 px-2 py-1 rounded-md font-bold text-[10px] whitespace-nowrap"><i class="fa-solid fa-users-rectangle mr-1"></i>${escapeHtml(oleh)}</span>`;
-            
-            // Opsional: Jika masih "Menunggu Verifikasi BK", beri warna teks merah/kuning
             if (penanganan.includes('Menunggu')) {
                 penanganan = `<span class="text-amber-600 font-bold">${escapeHtml(penanganan)}</span>`;
             } else {
                 penanganan = escapeHtml(penanganan);
             }
         } else {
-            // Label standar untuk Guru BK / Admin
             badgeOleh = `<span class="bg-slate-100 text-slate-700 border border-slate-200 px-2 py-1 rounded-md font-bold text-[10px] whitespace-nowrap">${escapeHtml(oleh)}</span>`;
             penanganan = escapeHtml(penanganan);
         }
 
-        // Jika tanggal masih '-' tapi ada created_at, ambil dari created_at
         if (tanggal === '-' && r.created_at) {
             tanggal = String(r.created_at).slice(0, 10);
         }
@@ -350,6 +345,7 @@ function renderTabelPelanggaran() {
                 <td class="p-3 whitespace-nowrap">${escapeHtml(info.kelas)}</td>
                 <td class="p-3 min-w-[180px]">${escapeHtml(catatan)}</td>
                 <td class="p-3 min-w-[160px] text-blue-900 font-medium">${penanganan}</td>
+                <!-- INI BAGIAN YANG KITA UBAH MENJADI badgeOleh -->
                 <td class="p-3 text-center whitespace-nowrap">${badgeOleh}</td>
                 <td class="p-3 text-center whitespace-nowrap space-x-1">
                     <button onclick="bukaModalPenanganan(${r.id})" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[11px] cursor-pointer">Tangani</button>
