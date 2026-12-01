@@ -45,7 +45,7 @@ async function handleLogin(e) {
     btnLogin.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Memeriksa Akun...</span>`;
 
     try {
-        // Satu pintu endpoint /api/auth/login untuk Siswa, Guru, Piket, BK, Kepsek, Admin & Super Admin
+        // Endpoint /api/auth/login Worker Anda
         const response = await fetch(`${SSO_WORKER_URL}/api/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -70,7 +70,7 @@ async function handleLogin(e) {
         const roleStr = String(data.role || data.user.role || '').toLowerCase();
         const roleTokens = roleStr.split(',').map(r => r.trim()).filter(Boolean);
 
-        // Simpan token & sesi standar ke localStorage
+        // Simpan token & sesi standar
         localStorage.setItem('smada_token', data.token);
         localStorage.setItem('smada_role', roleStr);
 
@@ -89,7 +89,7 @@ async function handleLogin(e) {
             return;
         }
 
-        // B. JIKA AKUN STAFF / GURU / KEPSEK / ADMIN / SUPER ADMIN
+        // B. JIKA AKUN STAFF / GURU / KEPSEK / ADMIN / SUPER ADMIN / OSIS
         const userSession = {
             id: data.user.id,
             username: data.user.username,
@@ -108,7 +108,7 @@ async function handleLogin(e) {
         };
         const ssoToken = encodeURIComponent(btoa(JSON.stringify(ssoPayload)));
 
-        // Pemisahan role berbasis token agar 'admin_jurnal' tidak tertukar dengan 'admin'
+        // Pemisahan role
         const hasSuperAdmin = roleTokens.includes('superadmin') || roleTokens.includes('super_admin');
         const hasAdmin = hasSuperAdmin || roleTokens.includes('admin');
         const hasAdminJurnal = hasAdmin || roleTokens.includes('admin_jurnal');
@@ -116,33 +116,33 @@ async function handleLogin(e) {
         const hasPiket = roleTokens.includes('piket');
         const hasBK = roleTokens.includes('bk') || roleTokens.includes('stp2k');
         const hasMapel = roleTokens.includes('mapel') || roleTokens.includes('guru') || roleTokens.includes('jurnal');
+        
+        // --- TAMBAHAN: ROLE OSIS ---
+        // Menangkap role osis_kedisiplinan, osis_ketua, osis_wakil
+        const hasOsis = roleTokens.some(r => r.includes('osis'));
 
-        // Hitung peran unik untuk menentukan langsung redirect atau tampilkan modal
+        // JIKA HANYA OSIS (Routing Langsung tanpa modal)
+        if (hasOsis && !hasAdmin && !hasBK && !hasKepsek) {
+            window.location.replace('osis.html');
+            return;
+        }
+
+        // Hitung peran unik untuk modal (jika multi-role)
         const activeRoles = [
-            hasSuperAdmin,
-            roleTokens.includes('admin'),
-            roleTokens.includes('admin_jurnal'),
-            hasKepsek,
-            hasPiket,
-            hasBK,
-            hasMapel
+            hasSuperAdmin, roleTokens.includes('admin'), roleTokens.includes('admin_jurnal'),
+            hasKepsek, hasPiket, hasBK, hasMapel, hasOsis
         ].filter(Boolean);
 
-        // Jika punya lebih dari 1 peran atau Admin penuh / Super Admin, tampilkan modal pilihan modul
+        // Jika punya lebih dari 1 peran, tampilkan modal
         if (activeRoles.length > 1 || hasAdmin || hasSuperAdmin) {
             tampilkanModalPilihPeran(userSession, {
-                hasSuperAdmin,
-                hasAdmin,
-                hasAdminJurnal,
-                hasKepsek,
-                hasPiket,
-                hasBK,
-                hasMapel
+                hasSuperAdmin, hasAdmin, hasAdminJurnal,
+                hasKepsek, hasPiket, hasBK, hasMapel, hasOsis
             });
             return;
         }
 
-        // Routing tunggal (Single Role) langsung menuju halamannya masing-masing
+        // Routing tunggal (Single Role)
         if (hasAdminJurnal) {
             window.location.replace(`https://yhanedy.github.io/jurnalmengajar/admin-jurnal.html?sso_token=${ssoToken}`);
         } else if (hasKepsek) {
@@ -231,7 +231,7 @@ function tampilkanModalPilihPeran(user, roles) {
                     </button>
                 ` : ''}
 
-                ${roles.hasMapel || (!roles.hasPiket && !roles.hasBK && !roles.hasAdmin && !roles.hasAdminJurnal && !roles.hasKepsek) ? `
+                ${roles.hasMapel || (!roles.hasPiket && !roles.hasBK && !roles.hasAdmin && !roles.hasAdminJurnal && !roles.hasKepsek && !roles.hasOsis) ? `
                     <button onclick="window.location.href='https://yhanedy.github.io/jurnalmengajar/jurnal.html?sso_token=${ssoToken}'" class="w-full bg-blue-900 hover:bg-blue-950 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition border border-blue-700 cursor-pointer">
                         <span class="flex items-center gap-2.5"><i class="fa-solid fa-book-bookmark text-yellow-300 text-base"></i> Portal Jurnal Mengajar Guru</span>
                         <i class="fa-solid fa-arrow-right"></i>
@@ -248,6 +248,13 @@ function tampilkanModalPilihPeran(user, roles) {
                 ${roles.hasBK ? `
                     <button onclick="window.location.href='bk.html'" class="w-full bg-rose-700 hover:bg-rose-800 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition cursor-pointer">
                         <span class="flex items-center gap-2.5"><i class="fa-solid fa-triangle-exclamation text-base"></i> Menu BK & STP2K</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                ` : ''}
+
+                ${roles.hasOsis ? `
+                    <button onclick="window.location.href='osis.html'" class="w-full bg-teal-600 hover:bg-teal-700 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition cursor-pointer">
+                        <span class="flex items-center gap-2.5"><i class="fa-solid fa-users-rectangle text-base"></i> Portal Kedisiplinan OSIS</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>
                 ` : ''}
