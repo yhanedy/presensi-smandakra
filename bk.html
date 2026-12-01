@@ -4,65 +4,68 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Menu BK & STP2K - SMAN 2 Karanganyar</title>
-  
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="js/config.js?v=bk_turso_v9"></script>
+    <style>
+        /* FIX MOBILE: Perkecil Header & Tabel Bisa Di-swipe */
+        @media (max-width: 768px) {
+            .header-container { flex-direction: column; align-items: flex-start; gap: 10px; padding: 10px !important; }
+            .menu-buttons { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }
+            .menu-buttons button { flex: 1 1 45%; font-size: 10px !important; padding: 8px 4px !important; }
+            .table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            table { min-width: 900px; }
+        }
+    </style>
 </head>
 <body class="bg-slate-100 font-sans min-h-screen flex flex-col justify-between text-slate-800">
 
-    <!-- PROTEKSI HAK AKSES BK/STP2K -->
+    <!-- PROTEKSI HAK AKSES -->
     <script>
-        let currentUserSession = null;
-        const PORTAL_SSO_URL = "index.html";
-
         (function verifikasiGuruPiket() {
             const rawUser = localStorage.getItem('smada_user');
             if (rawUser && rawUser !== "null" && rawUser !== "undefined") {
                 try {
-                    currentUserSession = JSON.parse(rawUser);
-                    const r = String(currentUserSession.role || '').toLowerCase().trim();
-                    
-                    const isAllowed = r.includes('bk') || r.includes('stp2k') || r.includes('admin') || r.includes('superadmin') || r.includes('super_admin');
-
-                    if (!currentUserSession.username || !isAllowed) {
+                    const user = JSON.parse(rawUser);
+                    const r = String(user.role || '').toLowerCase().trim();
+                    if (!user.username || !(r.includes('bk') || r.includes('stp2k') || r.includes('admin') || r.includes('superadmin') || r.includes('super_admin'))) {
                         alert("Akses Ditolak! Akun Anda tidak memiliki otoritas Guru BK.");
-                        window.location.replace(PORTAL_SSO_URL);
-                        return;
+                        window.location.replace("index.html");
                     }
-                    return;
                 } catch (e) {
                     localStorage.removeItem('smada_user');
+                    window.location.replace("index.html");
                 }
+            } else {
+                window.location.replace("index.html");
             }
-
-            alert("Akses Terbatas! Silakan login melalui Portal SSO.");
-            window.location.replace(PORTAL_SSO_URL);
         })();
     </script>
 
     <!-- HEADER -->
     <header class="bg-blue-900 text-white shadow-md sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+        <div class="max-w-7xl mx-auto header-container px-4 py-3 flex justify-between items-center">
+            <!-- Logo & Judul -->
             <div class="flex items-center space-x-3">
                 <img src="https://lh3.googleusercontent.com/d/1LdR1ARwYVgOGhwtxeZRu73oD5uGHKhKA" onError="this.onerror=null;this.src='https://placehold.co/100x100/003366/ffffff?text=SMADA'" class="w-10 h-10 rounded-full border-2 border-white object-cover" alt="Logo">
                 <div>
-                    <h1 class="font-bold text-lg leading-tight">SMAN 2 KARANGANYAR</h1>
-                    <p class="text-xs text-blue-200">Portal Bimbingan Konseling & STP2K (Turso Engine)</p>
+                    <h1 class="font-bold text-base md:text-lg leading-tight">SMAN 2 KARANGANYAR</h1>
+                    <p class="text-[10px] md:text-xs text-blue-200">Portal Bimbingan Konseling & STP2K</p>
                 </div>
             </div>
-            <div class="flex items-center space-x-2">
+            <!-- Tombol Menu -->
+            <div class="menu-buttons flex items-center space-x-2">
                 <button onclick="bukaModalCariSiswa()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition flex items-center space-x-1 cursor-pointer">
-                    <i class="fa-solid fa-magnifying-glass"></i> Cari Siswa / Kelas
+                    <i class="fa-solid fa-magnifying-glass"></i> Cari Siswa
                 </button>
                 <button onclick="bukaModalPulangMendahului()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition flex items-center space-x-1 cursor-pointer">
-                    <i class="fa-solid fa-person-walking-arrow-right"></i> Pulang Mendahului
+                    <i class="fa-solid fa-person-walking-arrow-right"></i> Izin Pulang
                 </button>
                 <button onclick="bukaModalLaporanBK()" class="bg-purple-600 hover:bg-purple-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition flex items-center space-x-1 cursor-pointer">
-                <i class="fa-solid fa-envelope-open-text"></i> Laporan Anonim
+                    <i class="fa-solid fa-envelope-open-text"></i> Laporan
                 </button>
-                <span class="text-xs bg-blue-950 px-3 py-1.5 rounded-lg font-mono text-blue-200">
+                <span class="text-xs bg-blue-950 px-3 py-1.5 rounded-lg font-mono text-blue-200 text-center">
                     <strong class="text-white" id="display-user-name">Guru BK</strong>
                 </span>
                 <button onclick="logout()" class="bg-red-600 hover:bg-red-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition flex items-center space-x-1 cursor-pointer">
@@ -97,7 +100,6 @@
                     </div>
                 </div>
                 <div>
-                    <!-- TAMBAHAN: INPUT TANGGAL -->
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Kejadian</label>
                     <input type="date" id="pelanggaran-tanggal" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-red-500 font-mono">
                 </div>
@@ -152,27 +154,28 @@
                         <i class="fa-solid fa-shield-cat text-red-600"></i>
                         <span>Daftar Catatan Kedisiplinan & Pelanggaran Siswa</span>
                     </h3>
-                    <p class="text-xs text-slate-500">Menampilkan catatan kedisiplinan dan penanganan BK yang tersimpan di Turso DB.</p>
+                    <p class="text-xs text-slate-500">Menampilkan catatan kedisiplinan yang tersimpan.</p>
                 </div>
                 <button onclick="eksporExcelPelanggaranBK()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs px-3 py-2 rounded-lg font-bold flex items-center space-x-1.5 shadow transition cursor-pointer">
                     <i class="fa-solid fa-file-excel"></i>
-                    <span>Ekspor Excel Pelanggaran</span>
+                    <span>Ekspor Excel</span>
                 </button>
             </div>
 
-            <div class="overflow-x-auto">
+            <!-- BUNGKUS TABEL DENGAN table-responsive AGAR BISA DI-SWIPE -->
+            <div class="table-responsive">
                 <table class="w-full text-xs text-left text-slate-600">
                     <thead class="bg-slate-100 text-slate-700 uppercase font-semibold">
                         <tr>
-                            <th class="p-3">Tanggal</th>
-                            <th class="p-3">Waktu Input</th>
-                            <th class="p-3">NISN</th>
+                            <th class="p-3 whitespace-nowrap">Tanggal</th>
+                            <th class="p-3 whitespace-nowrap">Waktu Input</th>
+                            <th class="p-3 whitespace-nowrap">NISN</th>
                             <th class="p-3">Nama Siswa</th>
-                            <th class="p-3">Kelas</th>
+                            <th class="p-3 whitespace-nowrap">Kelas</th>
                             <th class="p-3">Catatan Pelanggaran</th>
-                            <th class="p-3">Penanganan BK / Tindak Lanjut</th>
-                            <th class="p-3 text-center">Diinput Oleh</th>
-                            <th class="p-3 text-center">Aksi Penanganan</th>
+                            <th class="p-3">Penanganan BK</th>
+                            <th class="p-3 text-center whitespace-nowrap">Diinput Oleh</th>
+                            <th class="p-3 text-center whitespace-nowrap">Aksi</th>
                         </tr>
                     </thead>
                     <tbody id="tabel-pelanggaran-body" class="divide-y divide-slate-100">
@@ -181,7 +184,7 @@
                 </table>
             </div>
 
-            <!-- PAGINATION CONTROLS -->
+            <!-- PAGINATION -->
             <div class="flex justify-between items-center p-3 border-t border-slate-100 text-xs mt-2">
                 <button id="btn-prev-pelanggaran" onclick="muatPelanggaranBK(false)" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 rounded-lg font-bold transition disabled:opacity-50 disabled:cursor-not-allowed">
                     <i class="fa-solid fa-chevron-left mr-1"></i> Sebelumnya
@@ -192,20 +195,16 @@
                 </button>
             </div>
         </div>
-
     </main>
 
-    <!-- MODAL PENANGANAN BK -->
+    <!-- MODAL-MODAL (TETAP SAMA SEPERTI ASLINYA) -->
+    <!-- Modal Penanganan BK -->
     <div id="modal-penanganan" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
         <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden space-y-4">
             <div class="bg-blue-900 text-white p-4 flex justify-between items-center">
-                <h3 class="font-bold text-sm flex items-center gap-2">
-                    <i class="fa-solid fa-user-shield text-yellow-400"></i>
-                    <span>Form Penanganan BK / STP2K</span>
-                </h3>
+                <h3 class="font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-user-shield text-yellow-400"></i><span>Form Penanganan BK</span></h3>
                 <button onclick="tutupModalPenanganan()" class="text-slate-300 hover:text-white text-lg cursor-pointer">&times;</button>
             </div>
-            
             <div class="p-5 space-y-3 text-xs">
                 <input type="hidden" id="modal-pelanggaran-id">
                 <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
@@ -213,71 +212,54 @@
                     <p><strong>Pelanggaran:</strong> <span id="modal-catatan-pelanggaran" class="text-red-700">-</span></p>
                 </div>
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">Catatan Tindak Lanjut / Penanganan Guru BK</label>
-                    <textarea id="modal-catatan-penanganan" rows="4" placeholder="Tuliskan hasil pemanggilan siswa..." class="w-full border border-slate-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    <label class="block font-bold text-slate-700 mb-1">Catatan Tindak Lanjut</label>
+                    <textarea id="modal-catatan-penanganan" rows="4" placeholder="Tuliskan hasil pemanggilan siswa..." class="w-full border border-slate-300 rounded-lg p-2.5 outline-none"></textarea>
                 </div>
             </div>
-
             <div class="bg-slate-100 p-4 flex justify-end space-x-2">
                 <button onclick="tutupModalPenanganan()" class="px-4 py-2 bg-slate-300 hover:bg-slate-400 text-slate-800 rounded-lg font-bold text-xs cursor-pointer">Batal</button>
-                <button onclick="simpanPenangananBK()" class="px-4 py-2 bg-blue-900 hover:bg-blue-950 text-white rounded-lg font-bold text-xs shadow cursor-pointer flex items-center gap-1">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan Penanganan
-                </button>
+                <button onclick="simpanPenangananBK()" class="px-4 py-2 bg-blue-900 hover:bg-blue-950 text-white rounded-lg font-bold text-xs shadow cursor-pointer flex items-center gap-1"><i class="fa-solid fa-floppy-disk"></i> Simpan</button>
             </div>
         </div>
     </div>
 
-    <!-- MODAL PULANG MENDAHULUI -->
+    <!-- Modal Pulang Mendahului -->
     <div id="modal-pulang-mendahului" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
         <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden space-y-4">
             <div class="bg-amber-600 text-white p-4 flex justify-between items-center">
-                <h3 class="font-bold text-sm flex items-center gap-2">
-                    <i class="fa-solid fa-person-walking-arrow-right"></i>
-                    <span>Form Izin Pulang Mendahului</span>
-                </h3>
+                <h3 class="font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-person-walking-arrow-right"></i><span>Form Izin Pulang Mendahului</span></h3>
                 <button onclick="tutupModalPulangMendahului()" class="text-white hover:text-slate-200 text-lg cursor-pointer">&times;</button>
             </div>
-            
             <div class="p-5 space-y-3 text-xs">
                 <div class="grid grid-cols-2 gap-2">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Kelas</label>
-                        <select id="pulang-kelas" onchange="muatSiswaBerdasarkanKelas('pulang-kelas', 'pulang-nisn')" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none">
-                            <option value="">-- Pilih Kelas --</option>
-                        </select>
+                        <select id="pulang-kelas" onchange="muatSiswaBerdasarkanKelas('pulang-kelas', 'pulang-nisn')" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none"><option value="">-- Pilih Kelas --</option></select>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Nama Siswa</label>
-                        <select id="pulang-nisn" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none">
-                            <option value="">-- Pilih Kelas Dahulu --</option>
-                        </select>
+                        <select id="pulang-nisn" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none"><option value="">-- Pilih Kelas Dahulu --</option></select>
                     </div>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Alasan Pulang</label>
-                    <textarea id="pulang-alasan" rows="2" placeholder="Contoh: Sakit perut / Urusan keluarga..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none"></textarea>
+                    <textarea id="pulang-alasan" rows="2" placeholder="Contoh: Sakit perut..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none"></textarea>
                 </div>
             </div>
-
             <div class="bg-slate-100 p-4 flex justify-end space-x-2">
-                <button onclick="tutupModalPulangMendahului()" class="px-4 py-2 bg-slate-300 hover:bg-slate-400 text-slate-800 rounded-lg font-bold text-xs cursor-pointer">Batal</button>
-                <button onclick="simpanPulangMendahului()" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs shadow cursor-pointer flex items-center gap-1">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan Izin Pulang
-                </button>
+                <button onclick="tutupModalPulangMendahului()" class="px-4 py-2 bg-slate-300 hover:bg-slate-400 rounded-lg font-bold text-xs cursor-pointer">Batal</button>
+                <button onclick="simpanPulangMendahului()" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs shadow cursor-pointer flex items-center gap-1"><i class="fa-solid fa-floppy-disk"></i> Simpan</button>
             </div>
         </div>
     </div>
-    <!-- MODAL DAFTAR LAPORAN BK -->
+
+    <!-- Modal Laporan BK -->
     <div id="modal-laporan-bk" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
         <div class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
             <div class="bg-purple-700 text-white p-4 flex justify-between items-center shrink-0">
-                <h3 class="font-bold text-sm flex items-center gap-2">
-                    <i class="fa-solid fa-envelope-open-text"></i>
-                    <span>Laporan Masuk (Anonim & Terbuka)</span>
-                </h3>
+                <h3 class="font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-envelope-open-text"></i><span>Laporan Masuk</span></h3>
                 <button onclick="tutupModalLaporanBK()" class="text-purple-200 hover:text-white text-lg cursor-pointer">&times;</button>
             </div>
-            
             <div class="p-5 overflow-y-auto flex-grow">
                 <table class="w-full text-xs text-left text-slate-600 border-collapse">
                     <thead class="bg-slate-100 text-slate-700 uppercase font-semibold sticky top-0">
@@ -298,13 +280,11 @@
         </div>
     </div>
 
-    <!-- MODAL TINDAK LANJUT BK -->
+    <!-- Modal Tindak Lanjut -->
     <div id="modal-tindak-lanjut" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center hidden p-4">
         <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden space-y-4">
             <div class="bg-slate-800 text-white p-4 flex justify-between items-center">
-                <h3 class="font-bold text-sm flex items-center gap-2">
-                    <i class="fa-solid fa-pen-to-square"></i> Tindak Lanjut Laporan
-                </h3>
+                <h3 class="font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-pen-to-square"></i> Tindak Lanjut Laporan</h3>
                 <button onclick="tutupModalTindakLanjut()" class="text-slate-300 hover:text-white text-lg cursor-pointer">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
@@ -312,139 +292,63 @@
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">Status Laporan</label>
                     <select id="tl-status" class="w-full border border-slate-300 rounded-lg p-2.5 outline-none">
-                        <option value="pending">Pending (Belum Diproses)</option>
+                        <option value="pending">Pending</option>
                         <option value="diproses">Sedang Diproses</option>
                         <option value="selesai">Selesai</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">Catatan Tindak Lanjut (Hasil Penanganan)</label>
-                    <textarea id="tl-catatan" rows="4" class="w-full border border-slate-300 rounded-lg p-2.5 outline-none" placeholder="Tuliskan hasil investigasi/pemanggilan siswa..."></textarea>
+                    <label class="block font-bold text-slate-700 mb-1">Catatan Tindak Lanjut</label>
+                    <textarea id="tl-catatan" rows="4" class="w-full border border-slate-300 rounded-lg p-2.5 outline-none"></textarea>
                 </div>
             </div>
             <div class="bg-slate-100 p-4 flex justify-end space-x-2">
                 <button onclick="tutupModalTindakLanjut()" class="px-4 py-2 bg-slate-300 hover:bg-slate-400 rounded-lg font-bold text-xs">Batal</button>
-                <button onclick="simpanTindakLanjut()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs shadow flex items-center gap-1">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan
-                </button>
+                <button onclick="simpanTindakLanjut()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs shadow flex items-center gap-1"><i class="fa-solid fa-floppy-disk"></i> Simpan</button>
             </div>
         </div>
     </div>
-    <!-- MODAL PENCARIAN SISWA (PRINT PDF) -->
+
+    <!-- Modal Cari Siswa -->
     <div id="modal-cari-siswa" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
         <div class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden space-y-4 max-h-[90vh] flex flex-col">
             <div class="bg-blue-900 text-white p-4 flex justify-between items-center shrink-0">
-                <h3 class="font-bold text-sm flex items-center gap-2">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    <span>Cari Riwayat Kedisiplinan Siswa</span>
-                </h3>
+                <h3 class="font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-magnifying-glass"></i><span>Cari Riwayat Siswa</span></h3>
                 <button onclick="tutupModalCariSiswa()" class="text-slate-300 hover:text-white text-lg cursor-pointer">&times;</button>
             </div>
-            
             <div class="p-5 space-y-3 text-xs overflow-y-auto flex-grow">
-                <div class="flex gap-2 no-print">
+                <div class="flex flex-wrap gap-2 no-print">
                     <input type="text" id="cari-keyword-siswa" placeholder="Ketik Nama atau NISN..." class="flex-grow border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none">
-                    <select id="cari-kelas-siswa" class="w-48 border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none">
-                        <option value="">-- Semua Kelas --</option>
-                    </select>
+                    <select id="cari-kelas-siswa" class="w-32 border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none"><option value="">-- Semua Kelas --</option></select>
                     <button onclick="eksekusiCariSiswaBK()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-bold shadow cursor-pointer">Cari</button>
-                    <button onclick="cetakPDFLaporanBK()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg font-bold shadow cursor-pointer flex items-center gap-1"><i class="fa-solid fa-print"></i> Cetak</button>
+                    <button onclick="cetakPDFLaporanBK()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg font-bold shadow cursor-pointer"><i class="fa-solid fa-print"></i></button>
                 </div>
-
-                <table class="w-full text-xs text-left text-slate-600 border-collapse">
-                    <thead class="bg-slate-100 text-slate-700 uppercase font-semibold">
-                        <tr>
-                            <th class="p-2 border border-slate-300">Waktu Input</th>
-                            <th class="p-2 border border-slate-300">NISN</th>
-                            <th class="p-2 border border-slate-300">Nama Siswa</th>
-                            <th class="p-2 border border-slate-300">Kelas</th>
-                            <th class="p-2 border border-slate-300">Catatan Pelanggaran</th>
-                            <th class="p-2 border border-slate-300">Penanganan BK</th>
-                            <th class="p-2 border border-slate-300 text-center no-print">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabel-hasil-cari-body">
-                        <tr><td colspan="7" class="p-4 text-center text-slate-400">Gunakan kolom pencarian di atas.</td></tr>
-                    </tbody>
-                </table>
+                <div class="table-responsive">
+                    <table class="w-full text-xs text-left text-slate-600 border-collapse">
+                        <thead class="bg-slate-100 text-slate-700 uppercase font-semibold">
+                            <tr>
+                                <th class="p-2 border border-slate-300">Waktu Input</th>
+                                <th class="p-2 border border-slate-300">NISN</th>
+                                <th class="p-2 border border-slate-300">Nama Siswa</th>
+                                <th class="p-2 border border-slate-300">Kelas</th>
+                                <th class="p-2 border border-slate-300">Catatan</th>
+                                <th class="p-2 border border-slate-300">Penanganan</th>
+                                <th class="p-2 border border-slate-300 text-center no-print">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabel-hasil-cari-body">
+                            <tr><td colspan="7" class="p-4 text-center text-slate-400">Gunakan kolom pencarian di atas.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
-        <!-- MODAL PENANGANAN BK -->
-    <div id="modal-penanganan" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
-        <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden space-y-4">
-            <div class="bg-blue-900 text-white p-4 flex justify-between items-center">
-                <h3 class="font-bold text-sm flex items-center gap-2">
-                    <i class="fa-solid fa-user-shield text-yellow-400"></i>
-                    <span>Form Penanganan BK / STP2K</span>
-                </h3>
-                <button onclick="tutupModalPenanganan()" class="text-slate-300 hover:text-white text-lg cursor-pointer">&times;</button>
-            </div>
-            
-            <div class="p-5 space-y-3 text-xs">
-                <input type="hidden" id="modal-pelanggaran-id">
-                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
-                    <p><strong>Nama Siswa:</strong> <span id="modal-nama-siswa" class="text-blue-900 font-bold">-</span></p>
-                    <p><strong>Pelanggaran:</strong> <span id="modal-catatan-pelanggaran" class="text-red-700">-</span></p>
-                </div>
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">Catatan Tindak Lanjut / Penanganan Guru BK</label>
-                    <textarea id="modal-catatan-penanganan" rows="4" placeholder="Tuliskan hasil pemanggilan siswa..." class="w-full border border-slate-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-                </div>
-            </div>
 
-            <div class="bg-slate-100 p-4 flex justify-end space-x-2">
-                <button onclick="tutupModalPenanganan()" class="px-4 py-2 bg-slate-300 hover:bg-slate-400 text-slate-800 rounded-lg font-bold text-xs cursor-pointer">Batal</button>
-                <button onclick="simpanPenangananBK()" class="px-4 py-2 bg-blue-900 hover:bg-blue-950 text-white rounded-lg font-bold text-xs shadow cursor-pointer flex items-center gap-1">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan Penanganan
-                </button>
-            </div>
-        </div>
-    </div>
-        <!-- MODAL PULANG MENDAHULUI -->
-    <div id="modal-pulang-mendahului" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
-        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden space-y-4">
-            <div class="bg-amber-600 text-white p-4 flex justify-between items-center">
-                <h3 class="font-bold text-sm flex items-center gap-2">
-                    <i class="fa-solid fa-person-walking-arrow-right"></i>
-                    <span>Form Izin Pulang Mendahului</span>
-                </h3>
-                <button onclick="tutupModalPulangMendahului()" class="text-white hover:text-slate-200 text-lg cursor-pointer">&times;</button>
-            </div>
-            
-            <div class="p-5 space-y-3 text-xs">
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Kelas</label>
-                        <select id="pulang-kelas" onchange="muatSiswaBerdasarkanKelas('pulang-kelas', 'pulang-nisn')" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none">
-                            <option value="">-- Pilih Kelas --</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Nama Siswa</label>
-                        <select id="pulang-nisn" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none">
-                            <option value="">-- Pilih Kelas Dahulu --</option>
-                        </select>
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Alasan Pulang</label>
-                    <textarea id="pulang-alasan" rows="2" placeholder="Contoh: Sakit perut / Urusan keluarga..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs outline-none"></textarea>
-                </div>
-            </div>
-
-            <div class="bg-slate-100 p-4 flex justify-end space-x-2">
-                <button onclick="tutupModalPulangMendahului()" class="px-4 py-2 bg-slate-300 hover:bg-slate-400 text-slate-800 rounded-lg font-bold text-xs cursor-pointer">Batal</button>
-                <button onclick="simpanPulangMendahului()" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs shadow cursor-pointer flex items-center gap-1">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan Izin Pulang
-                </button>
-            </div>
-        </div>
-    </div>
     <footer class="bg-slate-800 text-slate-400 text-xs text-center py-4">
         <p>&copy; yhanedy@2026 SMAN 2 Karanganyar. All rights reserved.</p>
     </footer>
 
-    <script src="js/bk.js?v=1.6"></script>
+    <script src="js/bk.js?v=1.7"></script>
 </body>
 </html>
