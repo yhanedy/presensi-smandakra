@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SMAN 2 KARANGANYAR - PORTAL BK & STP2K (COMPLETE FIXED VERSION)
+   SMAN 2 KARANGANYAR - PORTAL BK & STP2K (FULL FIXED VERSION)
    ========================================================================== */
 let daftarSiswaBK = [];
 let daftarKelasBK = [];
@@ -12,8 +12,6 @@ let daftarLaporanMasuk = [];
 let tabelLaporanAktif = 'laporan_bk';
 
 document.addEventListener('DOMContentLoaded', async () => {
-    perbaikiTampilanHeaderMobile();
-
     try {
         const rawUser = localStorage.getItem('smada_user');
         if (rawUser) {
@@ -50,25 +48,16 @@ function escapeSqlStr(str) {
     return "'" + String(str ?? '').replace(/'/g, "''") + "'";
 }
 
-function perbaikiTampilanHeaderMobile() {
-    if (document.getElementById('bk-mobile-fix-style')) return;
-    const style = document.createElement('style');
-    style.id = 'bk-mobile-fix-style';
-    style.textContent = `
-        @media (max-width: 640px) {
-            header > div, header div[class*="flex"] { flex-wrap: wrap !important; gap: 6px !important; }
-            header button, header span { font-size: 11px !important; padding: 6px 9px !important; }
-        }
-        @media print { .no-print { display: none !important; } }
-    `;
-    document.head.appendChild(style);
-}
-
 async function getKolomKedisiplinan() {
     if (Array.isArray(skemaKedisiplinanCache) && skemaKedisiplinanCache.length > 0) return skemaKedisiplinanCache;
     try {
         const infoCols = await queryTurso("PRAGMA table_info(kedisiplinan)", [], true);
-        const cols = (infoCols || []).map(c => String(c.name || '').toLowerCase()).filter(Boolean);
+        // Tangani berbagai format respons PRAGMA dari Turso/Supabase
+        const cols = (infoCols || []).map(c => {
+            const namaKolom = c.name || c.cname || c.COLUMN_NAME || c.Field || Object.values(c)[1];
+            return String(namaKolom || '').toLowerCase();
+        }).filter(Boolean);
+        
         if (cols.length > 0) skemaKedisiplinanCache = cols;
         return cols;
     } catch (e) {
@@ -159,19 +148,35 @@ window.simpanPelanggaranBK = async function () {
 
     try {
         const cols = await getKolomKedisiplinan();
-        if (cols.length === 0) { alert("Gagal membaca struktur tabel kedisiplinan."); return; }
-
+        
         const payload = {
-            tanggal: tanggal, waktu_input: waktuLengkap, nisn: siswa.nisn,
-            nama_siswa: siswa.nama, kelas: siswa.kelas, catatan_pelanggaran: catatan,
-            tindak_lanjut: '-', diinput_oleh: pencatat
+            tanggal: tanggal, 
+            waktu_input: waktuLengkap, 
+            nisn: siswa.nisn,
+            nama_siswa: siswa.nama, 
+            kelas: siswa.kelas, 
+            catatan_pelanggaran: catatan,
+            tindak_lanjut: '-', 
+            diinput_oleh: pencatat
         };
 
-        const validCols = Object.keys(payload).filter(k => cols.includes(k));
+        // JIKA SKEMA GAGAL DIBACA, PAKSA MASUKKAN SEMUA KOLOM
+        let validCols = Object.keys(payload);
+        if (cols.length > 0) {
+            validCols = validCols.filter(k => cols.includes(k));
+        }
+        
+        // Pastikan nisn, tanggal, dan catatan SELALU masuk
+        if (!validCols.includes('nisn')) validCols.push('nisn');
+        if (!validCols.includes('tanggal')) validCols.push('tanggal');
+        if (!validCols.includes('catatan_pelanggaran')) validCols.push('catatan_pelanggaran');
+
         const colNames = validCols.join(', ');
         const colValues = validCols.map(k => escapeSqlStr(payload[k])).join(', ');
 
         const sql = `INSERT INTO kedisiplinan (${colNames}) VALUES (${colValues})`;
+        console.log("SQL INSERT:", sql); // Buka F12 untuk cek query
+
         await queryTurso(sql, [], true);
 
         alert(`Catatan kedisiplinan untuk ${siswa.nama} berhasil disimpan!`);
@@ -207,10 +212,7 @@ window.simpanPresensiBK = async function () {
         const ketLengkap = `${keterangan || status} [Input BK: ${pencatat}]`;
         const nisnNoZero = siswa.nisn.replace(/^0+/, '');
 
-        const cek = await queryTurso(
-            `SELECT id FROM presensi WHERE tanggal = ${escapeSqlStr(tanggal)} AND TRIM(CAST(nisn AS TEXT)) IN (${escapeSqlStr(siswa.nisn)}, ${escapeSqlStr(nisnNoZero)}) LIMIT 1`,
-            [], true
-        );
+        const cek = await queryTurso(`SELECT id FROM presensi WHERE tanggal = ${escapeSqlStr(tanggal)} AND TRIM(CAST(nisn AS TEXT)) IN (${escapeSqlStr(siswa.nisn)}, ${escapeSqlStr(nisnNoZero)}) LIMIT 1`, [], true);
 
         if (cek && cek.length > 0) {
             await queryTurso(`UPDATE presensi SET status = ${escapeSqlStr(status)}, keterangan = ${escapeSqlStr(ketLengkap)} WHERE id = ${Number(cek[0].id)}`, [], true);
@@ -223,14 +225,10 @@ window.simpanPresensiBK = async function () {
 };
 
 // ==========================================================================
-// MODAL & SIMPAN PULANG MENDAHULUI
+// PULANG MENDAHULUI
 // ==========================================================================
-window.bukaModalPulangMendahului = function () {
-    document.getElementById('modal-pulang-mendahului')?.classList.remove('hidden');
-};
-window.tutupModalPulangMendahului = function () {
-    document.getElementById('modal-pulang-mendahului')?.classList.add('hidden');
-};
+window.bukaModalPulangMendahului = function () { document.getElementById('modal-pulang-mendahului')?.classList.remove('hidden'); };
+window.tutupModalPulangMendahului = function () { document.getElementById('modal-pulang-mendahului')?.classList.add('hidden'); };
 
 window.simpanPulangMendahului = async function () {
     const elKelas = document.getElementById('pulang-kelas');
@@ -253,10 +251,7 @@ window.simpanPulangMendahului = async function () {
         const ketBaru = `Pulang Mendahului (${jamPulang}): ${alasan} [oleh ${pencatat}]`;
         const nisnNoZero = siswa.nisn.replace(/^0+/, '');
 
-        const cek = await queryTurso(
-            `SELECT id FROM presensi WHERE tanggal = ${escapeSqlStr(tanggal)} AND TRIM(CAST(nisn AS TEXT)) IN (${escapeSqlStr(siswa.nisn)}, ${escapeSqlStr(nisnNoZero)}) LIMIT 1`,
-            [], true
-        );
+        const cek = await queryTurso(`SELECT id FROM presensi WHERE tanggal = ${escapeSqlStr(tanggal)} AND TRIM(CAST(nisn AS TEXT)) IN (${escapeSqlStr(siswa.nisn)}, ${escapeSqlStr(nisnNoZero)}) LIMIT 1`, [], true);
 
         if (cek && cek.length > 0) {
             await queryTurso(`UPDATE presensi SET jam_pulang = ${escapeSqlStr(jamPulang)}, keterangan = ${escapeSqlStr(ketBaru)} WHERE id = ${Number(cek[0].id)}`, [], true);
@@ -271,7 +266,7 @@ window.simpanPulangMendahului = async function () {
 };
 
 // ==========================================================================
-// TABEL KEDISIPLINAN & PAGINATION
+// TABEL KEDISIPLINAN
 // ==========================================================================
 async function muatDataPelanggaranDariDB(forceTurso = false) {
     const tbody = document.getElementById('tabel-pelanggaran-body');
@@ -327,18 +322,14 @@ function renderTabelPelanggaran() {
                 <td class="p-3 whitespace-nowrap">${escapeHtml(tanggal)}</td>
                 <td class="p-3 whitespace-nowrap text-slate-500">${escapeHtml(waktu)}</td>
                 <td class="p-3 whitespace-nowrap font-mono">${escapeHtml(info.nisn)}</td>
-                <td class="p-3 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(info.nama)}</td>
+                <td class="p-3 font-bold text-slate-800">${escapeHtml(info.nama)}</td>
                 <td class="p-3 whitespace-nowrap">${escapeHtml(info.kelas)}</td>
                 <td class="p-3 min-w-[180px]">${escapeHtml(catatan)}</td>
                 <td class="p-3 min-w-[160px] text-blue-900 font-medium">${escapeHtml(penanganan)}</td>
                 <td class="p-3 text-center whitespace-nowrap">${escapeHtml(oleh)}</td>
                 <td class="p-3 text-center whitespace-nowrap space-x-1">
-                    <button onclick="bukaModalPenanganan(${r.id})" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[11px] cursor-pointer">
-                        Tangani
-                    </button>
-                    <button onclick="hapusPelanggaranBK(${r.id})" class="px-2.5 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded font-bold text-[11px] cursor-pointer">
-                        Hapus
-                    </button>
+                    <button onclick="bukaModalPenanganan(${r.id})" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[11px] cursor-pointer">Tangani</button>
+                    <button onclick="hapusPelanggaranBK(${r.id})" class="px-2.5 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded font-bold text-[11px] cursor-pointer">Hapus</button>
                 </td>
             </tr>
         `;
@@ -360,9 +351,7 @@ window.bukaModalPenanganan = function (id) {
     document.getElementById('modal-penanganan').classList.remove('hidden');
 };
 
-window.tutupModalPenanganan = function () {
-    document.getElementById('modal-penanganan').classList.add('hidden');
-};
+window.tutupModalPenanganan = function () { document.getElementById('modal-penanganan')?.classList.add('hidden'); };
 
 window.simpanPenangananBK = async function () {
     const id = Number(document.getElementById('modal-pelanggaran-id').value);
@@ -392,9 +381,7 @@ window.bukaModalLaporanBK = async function () {
     document.getElementById('modal-laporan-bk')?.classList.remove('hidden');
     await muatDaftarLaporanAnonim();
 };
-window.tutupModalLaporanBK = function () {
-    document.getElementById('modal-laporan-bk')?.classList.add('hidden');
-};
+window.tutupModalLaporanBK = function () { document.getElementById('modal-laporan-bk')?.classList.add('hidden'); };
 
 async function muatDaftarLaporanAnonim() {
     const tbody = document.getElementById('tabel-laporan-body');
@@ -422,9 +409,7 @@ async function muatDaftarLaporanAnonim() {
                     <td class="p-2 border border-slate-200">${escapeHtml(isi)}${tl}</td>
                     <td class="p-2 border border-slate-200 text-center uppercase font-bold">${escapeHtml(status)}</td>
                     <td class="p-2 border border-slate-200 text-center">
-                        <button onclick="bukaModalTindakLanjut(${r.id})" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[11px] cursor-pointer">
-                            Proses
-                        </button>
+                        <button onclick="bukaModalTindakLanjut(${r.id})" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[11px] cursor-pointer">Proses</button>
                     </td>
                 </tr>
             `;
@@ -441,9 +426,7 @@ window.bukaModalTindakLanjut = function (id) {
     document.getElementById('modal-tindak-lanjut').classList.remove('hidden');
 };
 
-window.tutupModalTindakLanjut = function () {
-    document.getElementById('modal-tindak-lanjut').classList.add('hidden');
-};
+window.tutupModalTindakLanjut = function () { document.getElementById('modal-tindak-lanjut')?.classList.add('hidden'); };
 
 window.simpanTindakLanjut = async function () {
     const id = Number(document.getElementById('tl-laporan-id').value);
@@ -464,9 +447,7 @@ window.bukaModalCariSiswa = function () {
     document.getElementById('modal-cari-siswa')?.classList.remove('hidden');
     eksekusiCariSiswaBK();
 };
-window.tutupModalCariSiswa = function () {
-    document.getElementById('modal-cari-siswa')?.classList.add('hidden');
-};
+window.tutupModalCariSiswa = function () { document.getElementById('modal-cari-siswa')?.classList.add('hidden'); };
 
 window.eksekusiCariSiswaBK = function () {
     const tbody = document.getElementById('tabel-hasil-cari-body');
@@ -502,18 +483,14 @@ window.eksekusiCariSiswaBK = function () {
                 <td class="p-2 border border-slate-200">${escapeHtml(catatan)}</td>
                 <td class="p-2 border border-slate-200">${escapeHtml(penanganan)}</td>
                 <td class="p-2 border border-slate-200 text-center no-print">
-                    <button onclick="tutupModalCariSiswa(); bukaModalPenanganan(${r.id});" class="px-2 py-1 bg-blue-600 text-white rounded font-bold text-[11px] cursor-pointer">
-                        Tangani
-                    </button>
+                    <button onclick="tutupModalCariSiswa(); bukaModalPenanganan(${r.id});" class="px-2 py-1 bg-blue-600 text-white rounded font-bold text-[11px] cursor-pointer">Tangani</button>
                 </td>
             </tr>
         `;
     }).join('');
 };
 
-window.cetakPDFLaporanBK = function () {
-    window.print();
-};
+window.cetakPDFLaporanBK = function () { window.print(); };
 
 // ==========================================================================
 // LOGOUT & EXCEL
