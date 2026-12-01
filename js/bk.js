@@ -302,7 +302,7 @@ function renderTabelPelanggaran() {
     if (btnNext) btnNext.disabled = halamanPelanggaran >= totalHalaman;
 
     if (semuaPelanggaranBK.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" class="p-4 text-center text-slate-400">Belum ada catatan kedisiplinan tersimpan.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada catatan kedisiplinan tersimpan.</td></tr>`;
         return;
     }
 
@@ -311,16 +311,21 @@ function renderTabelPelanggaran() {
 
     tbody.innerHTML = slice.map(r => {
         const info = siswaMapByNisn[r.nisn] || { nisn: r.nisn, nama: r.nama_siswa || r.nama || '-', kelas: r.kelas || '-' };
-        const tanggal = r.tanggal || '-';
-        const waktu = r.waktu_input || '-';
-        const catatan = r.catatan_pelanggaran || r.keterangan || '-';
-        const penanganan = r.tindak_lanjut || r.penanganan || '-';
-        const oleh = r.diinput_oleh || r.dicatat_oleh || 'BK';
+        
+        // PERBAIKAN: Membaca berbagai kemungkinan nama kolom dari DB
+        let tanggal = r.tanggal || r.tanggal_kejadian || r.tgl || '-';
+        let catatan = r.catatan_pelanggaran || r.keterangan || '-';
+        let penanganan = r.tindak_lanjut || r.penanganan || '-';
+        let oleh = r.diinput_oleh || r.dicatat_oleh || r.petugas || 'BK';
+
+        // Jika tanggal masih '-' tapi ada created_at, ambil dari created_at
+        if (tanggal === '-' && r.created_at) {
+            tanggal = String(r.created_at).slice(0, 10);
+        }
 
         return `
             <tr class="hover:bg-slate-50 border-b border-slate-200">
                 <td class="p-3 whitespace-nowrap">${escapeHtml(tanggal)}</td>
-                <td class="p-3 whitespace-nowrap text-slate-500">${escapeHtml(waktu)}</td>
                 <td class="p-3 whitespace-nowrap font-mono">${escapeHtml(info.nisn)}</td>
                 <td class="p-3 font-bold text-slate-800">${escapeHtml(info.nama)}</td>
                 <td class="p-3 whitespace-nowrap">${escapeHtml(info.kelas)}</td>
@@ -335,7 +340,6 @@ function renderTabelPelanggaran() {
         `;
     }).join('');
 }
-
 // ==========================================================================
 // PENANGANAN BK & HAPUS
 // ==========================================================================
