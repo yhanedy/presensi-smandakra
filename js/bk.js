@@ -312,11 +312,30 @@ function renderTabelPelanggaran() {
     tbody.innerHTML = slice.map(r => {
         const info = siswaMapByNisn[r.nisn] || { nisn: r.nisn, nama: r.nama_siswa || r.nama || '-', kelas: r.kelas || '-' };
         
-        // PERBAIKAN: Membaca berbagai kemungkinan nama kolom dari DB
         let tanggal = r.tanggal || r.tanggal_kejadian || r.tgl || '-';
         let catatan = r.catatan_pelanggaran || r.keterangan || '-';
         let penanganan = r.tindak_lanjut || r.penanganan || '-';
-        let oleh = r.diinput_oleh || r.dicatat_oleh || r.petugas || 'BK';
+        
+        // Mengambil data penginput
+        let oleh = String(r.diinput_oleh || r.dicatat_oleh || r.petugas || 'BK').trim();
+
+        // LOGIKA BARU: Membuat Badge Khusus untuk OSIS
+        let badgeOleh = '';
+        if (oleh.includes('[OSIS]')) {
+            // Label warna kuning untuk OSIS
+            badgeOleh = `<span class="bg-yellow-100 text-yellow-800 border border-yellow-300 px-2 py-1 rounded-md font-bold text-[10px] whitespace-nowrap"><i class="fa-solid fa-users-rectangle mr-1"></i>${escapeHtml(oleh)}</span>`;
+            
+            // Opsional: Jika masih "Menunggu Verifikasi BK", beri warna teks merah/kuning
+            if (penanganan.includes('Menunggu')) {
+                penanganan = `<span class="text-amber-600 font-bold">${escapeHtml(penanganan)}</span>`;
+            } else {
+                penanganan = escapeHtml(penanganan);
+            }
+        } else {
+            // Label standar untuk Guru BK / Admin
+            badgeOleh = `<span class="bg-slate-100 text-slate-700 border border-slate-200 px-2 py-1 rounded-md font-bold text-[10px] whitespace-nowrap">${escapeHtml(oleh)}</span>`;
+            penanganan = escapeHtml(penanganan);
+        }
 
         // Jika tanggal masih '-' tapi ada created_at, ambil dari created_at
         if (tanggal === '-' && r.created_at) {
@@ -330,8 +349,8 @@ function renderTabelPelanggaran() {
                 <td class="p-3 font-bold text-slate-800">${escapeHtml(info.nama)}</td>
                 <td class="p-3 whitespace-nowrap">${escapeHtml(info.kelas)}</td>
                 <td class="p-3 min-w-[180px]">${escapeHtml(catatan)}</td>
-                <td class="p-3 min-w-[160px] text-blue-900 font-medium">${escapeHtml(penanganan)}</td>
-                <td class="p-3 text-center whitespace-nowrap">${escapeHtml(oleh)}</td>
+                <td class="p-3 min-w-[160px] text-blue-900 font-medium">${penanganan}</td>
+                <td class="p-3 text-center whitespace-nowrap">${badgeOleh}</td>
                 <td class="p-3 text-center whitespace-nowrap space-x-1">
                     <button onclick="bukaModalPenanganan(${r.id})" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[11px] cursor-pointer">Tangani</button>
                     <button onclick="hapusPelanggaranBK(${r.id})" class="px-2.5 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded font-bold text-[11px] cursor-pointer">Hapus</button>
