@@ -3,7 +3,7 @@
    ========================================================================== */
 
 const SSO_WORKER_URL = 'https://smada-api-gateway.yhanedy.workers.dev';
-const GOOGLE_CLIENT_ID = '540747878938-hlisq4adcndafl8jt6rmmuodhtii4mli.apps.googleusercontent.com';
+const GOOGLE_CLIENT_ID = '54074787938-hlisq4adcndaf1j6trmmuodhtli4mli.apps.googleusercontent.com'; 
 
 document.addEventListener('DOMContentLoaded', () => {
     const formLogin = document.getElementById('formLogin');
@@ -46,7 +46,7 @@ async function handleLogin(e) {
     btnLogin.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Memeriksa Akun...</span>`;
 
     try {
-        // Endpoint /api/auth/login Worker Anda
+        // Endpoint /api/auth/login untuk umum
         const response = await fetch(`${SSO_WORKER_URL}/api/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -75,7 +75,9 @@ async function handleLogin(e) {
         localStorage.setItem('smada_token', data.token);
         localStorage.setItem('smada_role', roleStr);
 
-        // A. JIKA AKUN SISWA
+        // =====================================================================
+        // 🔥 A. JIKA AKUN SISWA
+        // =====================================================================
         if (roleTokens.includes('siswa')) {
             const siswaSession = {
                 nisn: data.user.nisn,
@@ -111,7 +113,7 @@ async function handleLogin(e) {
 
         // Pemisahan role
         const hasSuperAdmin = roleTokens.includes('superadmin') || roleTokens.includes('super_admin');
-        const hasAdmin = hasSuperAdmin || roleTokens.includes('admin');
+        const hasAdmin = roleTokens.includes('admin') && !hasSuperAdmin; // Pisahkan Admin biasa dan Super Admin
         const hasAdminJurnal = hasAdmin || roleTokens.includes('admin_jurnal');
         const hasKepsek = roleTokens.includes('kepsek') || roleTokens.includes('kepala');
         const hasPiket = roleTokens.includes('piket');
@@ -120,15 +122,28 @@ async function handleLogin(e) {
         const hasOsis = roleTokens.some(r => r.includes('osis'));
 
         // =====================================================================
-        // 🔥 PROTEKSI GOOGLE UNTUK ADMIN (HANYA JIKA SINGLE ROLE ADMIN)
+        // 🔥 PERBAIKAN: JIKA SUPER ADMIN, LANGSUNG KE super-admin.html
+        // =====================================================================
+        if (hasSuperAdmin) {
+            // (Opsional) Verifikasi Google jika diinginkan:
+            // btnLogin.innerHTML = `<i class="fa-brands fa-google"></i> Verifikasi Super Admin...`;
+            // verifyAdminGoogleLogin(userSession, btnLogin, 'super-admin.html');
+            
+            // Saat ini, kita langsung arahkan ke super-admin.html
+            window.location.replace('super-admin.html');
+            return;
+        }
+
+        // =====================================================================
+        // 🔥 C. JIKA ADMIN BIASA (BUKAN SUPER ADMIN), PAKSA VERIFIKASI GOOGLE
         // =====================================================================
         if (hasAdmin && !hasKepsek && !hasPiket && !hasBK && !hasMapel && !hasOsis) {
             btnLogin.innerHTML = `<i class="fa-brands fa-google"></i> Verifikasi Admin...`;
-            verifyAdminGoogleLogin(userSession, btnLogin);
-            return; // Tahan redirect ke admin.html
+            verifyAdminGoogleLogin(userSession, btnLogin, 'admin.html');
+            return; 
         }
 
-        // JIKA HANYA OSIS (Routing Langsung tanpa modal)
+        // JIKA HANYA OSIS
         if (hasOsis && !hasAdmin && !hasBK && !hasKepsek) {
             window.location.replace('osis.html');
             return;
@@ -136,12 +151,12 @@ async function handleLogin(e) {
 
         // Hitung peran unik untuk modal (jika multi-role)
         const activeRoles = [
-            hasSuperAdmin, roleTokens.includes('admin'), roleTokens.includes('admin_jurnal'),
+            hasSuperAdmin, hasAdmin, roleTokens.includes('admin_jurnal'),
             hasKepsek, hasPiket, hasBK, hasMapel, hasOsis
         ].filter(Boolean);
 
         // Jika punya lebih dari 1 peran, tampilkan modal
-        if (activeRoles.length > 1 || hasAdmin || hasSuperAdmin) {
+        if (activeRoles.length > 1) {
             tampilkanModalPilihPeran(userSession, {
                 hasSuperAdmin, hasAdmin, hasAdminJurnal,
                 hasKepsek, hasPiket, hasBK, hasMapel, hasOsis
@@ -183,9 +198,9 @@ function tampilkanErrorLogin(pesan) {
 }
 
 // ============================================================================
-// FUNGSI VERIFIKASI GOOGLE (TAMBAHAN BARU)
+// FUNGSI VERIFIKASI GOOGLE (DIPERBARUI UNTUK MENERIMA REDIRECT URL)
 // ============================================================================
-function verifyAdminGoogleLogin(userSession, btnLogin) {
+function verifyAdminGoogleLogin(userSession, btnLogin, redirectUrl = 'admin.html') {
     if (typeof google === 'undefined') {
         alert("Gagal memuat layanan Google. Periksa koneksi internet Anda.");
         btnLogin.disabled = false;
@@ -197,7 +212,6 @@ function verifyAdminGoogleLogin(userSession, btnLogin) {
         client_id: GOOGLE_CLIENT_ID,
         callback: async (response) => {
             try {
-                // Kirim token JWT dari Google ke Worker untuk diverifikasi emailnya
                 const res = await fetch(`${SSO_WORKER_URL}/api/auth/verify-admin-google`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -207,12 +221,10 @@ function verifyAdminGoogleLogin(userSession, btnLogin) {
                 const result = await res.json();
                 
                 if (result.success) {
-                    // Email valid, izinkan masuk admin
                     localStorage.setItem('smada_google_auth', 'true');
                     localStorage.setItem('smada_user', JSON.stringify(userSession));
-                    window.location.replace('admin.html');
+                    window.location.replace(redirectUrl); // Redirect ke URL yang diminta
                 } else {
-                    // Email tidak terdaftar
                     alert("Akses Ditolak: " + result.error);
                     btnLogin.disabled = false;
                     btnLogin.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> <span>Masuk Ke Portal</span>`;
@@ -225,10 +237,8 @@ function verifyAdminGoogleLogin(userSession, btnLogin) {
         }
     });
 
-    // Munculkan popup
     google.accounts.id.prompt((notification) => {
         if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-            // Fallback jika popup diblokir browser
             btnLogin.innerHTML = '';
             google.accounts.id.renderButton(
                 btnLogin,
@@ -262,7 +272,7 @@ function tampilkanModalPilihPeran(user, roles) {
 
     // Logika klik untuk tombol Admin di modal
     const aksiAdmin = roles.hasAdmin ? `
-        <button onclick="document.getElementById('modalPilihPeranMulti').classList.add('hidden'); verifyAdminGoogleLogin(${JSON.stringify(user).replace(/"/g, '&quot;')}, document.getElementById('btn-login'))" class="w-full bg-slate-950 hover:bg-slate-900 text-yellow-300 p-3.5 rounded-2xl flex items-center justify-between shadow transition border-2 border-yellow-400 cursor-pointer">
+        <button onclick="document.getElementById('modalPilihPeranMulti').classList.add('hidden'); verifyAdminGoogleLogin(${JSON.stringify(user).replace(/"/g, '&quot;')}, document.getElementById('btn-login'), 'admin.html')" class="w-full bg-slate-950 hover:bg-slate-900 text-yellow-300 p-3.5 rounded-2xl flex items-center justify-between shadow transition border-2 border-yellow-400 cursor-pointer">
             <span class="flex items-center gap-2.5"><i class="fa-solid fa-shield-halved text-base text-yellow-400"></i> Panel Administrator Presensi</span>
             <i class="fa-solid fa-arrow-right"></i>
         </button>
