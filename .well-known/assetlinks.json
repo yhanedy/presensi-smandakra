@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "dev.pages.presensi_smandakra.twa",
+        "sha256_cert_fingerprints": ["17:B0:BB:24:3E:2A:6F:B5:A9:22:19:9E:E3:E9:3F:5E:59:9D:D1:E9:05:44:46:46:3C:7B:E7:DF:FF:A6:67:62"]
+      }
+    }]
