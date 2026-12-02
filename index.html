@@ -109,5 +109,12 @@
 
     <!-- LOGIKA LOGIN TERPISAH -->
     <script src="js/index.js?v=index_final_v14"></script>
+    <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js');
+    });
+  }
+</script>
 </body>
 </html>
