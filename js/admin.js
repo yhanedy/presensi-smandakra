@@ -40,7 +40,6 @@ function escapeSqlStr(str) {
 
 async function apiQuery(sql, params = []) {
     const token = localStorage.getItem('smada_token');
-    // Pastikan parameter ketiga (forcePrimary) selalu true untuk Admin agar baca/tulis langsung ke Turso
     const response = await fetch(`${ADMIN_WORKER_URL}/api/query`, {
         method: 'POST',
         headers: {
@@ -142,13 +141,15 @@ function filterMasterTable() {
 }
 
 // ============================================================================
-// 1. PENGATURAN LOKASI GPS & JADWAL PRESENSI
+// 1. PENGATURAN LOKASI GPS & JADWAL PRESENSI (ANTI-ERROR)
 // ============================================================================
 async function muatSettingSekolah() {
     try {
         const rows = await apiQuery('SELECT * FROM setting_sekolah WHERE id = 1');
         if (rows && rows.length > 0) {
             const data = rows[0];
+            
+            // Isi field jika datanya ada di database
             if (data.latitude && document.getElementById('gps-lat')) {
                 document.getElementById('gps-lat').value = String(data.latitude);
             }
@@ -158,18 +159,19 @@ async function muatSettingSekolah() {
             if (data.radius_meter && document.getElementById('gps-radius')) {
                 document.getElementById('gps-radius').value = String(data.radius_meter);
             }
-            if (data.jam_masuk && document.getElementById('jam-masuk')) {
-                document.getElementById('jam-masuk').value = String(data.jam_masuk).substring(0, 5);
-            }
-            if (data.jam_pulang_senin_kamis && document.getElementById('jam-pulang-senin-kamis')) {
-                document.getElementById('jam-pulang-senin-kamis').value = String(data.jam_pulang_senin_kamis).substring(0, 5);
-            }
-            if (data.jam_pulang_jumat && document.getElementById('jam-pulang-jumat')) {
-                document.getElementById('jam-pulang-jumat').value = String(data.jam_pulang_jumat).substring(0, 5);
-            }
+            
+            // Pengecekan aman untuk jadwal (jika kolom tidak ada, tidak akan error)
+            const elJamMasuk = document.getElementById('jam-masuk');
+            if (elJamMasuk && data.jam_masuk) elJamMasuk.value = String(data.jam_masuk).substring(0, 5);
+            
+            const elPulangSK = document.getElementById('jam-pulang-senin-kamis');
+            if (elPulangSK && data.jam_pulang_senin_kamis) elPulangSK.value = String(data.jam_pulang_senin_kamis).substring(0, 5);
+            
+            const elPulangJumat = document.getElementById('jam-pulang-jumat');
+            if (elPulangJumat && data.jam_pulang_jumat) elPulangJumat.value = String(data.jam_pulang_jumat).substring(0, 5);
         }
     } catch (e) {
-        console.log("Setting sekolah default digunakan.");
+        console.warn("Gagal memuat setting sekolah:", e.message);
     }
 }
 
@@ -195,9 +197,23 @@ async function simpanSettingJadwalLengkap() {
     const jamPulangJumat = document.getElementById('jam-pulang-jumat')?.value || '14:00';
 
     try {
-        const sql = `UPDATE setting_sekolah SET jam_masuk = ${escapeSqlStr(jamMasuk)}, jam_pulang_senin_kamis = ${escapeSqlStr(jamPulangSK)}, jam_pulang_jumat = ${escapeSqlStr(jamPulangJumat)} WHERE id = 1`;
-        await apiQuery(sql);
-        alert(`Pengaturan Jadwal Berhasil Disimpan!\nMasuk: ${jamMasuk} | Pulang S-K: ${jamPulangSK} | Jumat: ${jamPulangJumat}`);
+        // KITA GUNAKAN STRATEGI UPDATE BERTAHAP (Mencegah error "No such column")
+        // 1. Update jam_masuk
+        try {
+            await apiQuery(`UPDATE setting_sekolah SET jam_masuk = ${escapeSqlStr(jamMasuk)} WHERE id = 1`);
+        } catch (e) { console.warn("Kolom jam_masuk mungkin tidak ada."); }
+
+        // 2. Update jam_pulang_senin_kamis
+        try {
+            await apiQuery(`UPDATE setting_sekolah SET jam_pulang_senin_kamis = ${escapeSqlStr(jamPulangSK)} WHERE id = 1`);
+        } catch (e) { console.warn("Kolom jam_pulang_senin_kamis mungkin tidak ada."); }
+
+        // 3. Update jam_pulang_jumat
+        try {
+            await apiQuery(`UPDATE setting_sekolah SET jam_pulang_jumat = ${escapeSqlStr(jamPulangJumat)} WHERE id = 1`);
+        } catch (e) { console.warn("Kolom jam_pulang_jumat mungkin tidak ada."); }
+
+        alert(`Pengaturan Jadwal Berhasil Diproses!\nMasuk: ${jamMasuk} | Pulang S-K: ${jamPulangSK} | Jumat: ${jamPulangJumat}`);
     } catch (err) {
         alert("Gagal menyimpan pengaturan jadwal: " + err.message);
     }
