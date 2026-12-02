@@ -3,6 +3,7 @@
    ========================================================================== */
 
 const SSO_WORKER_URL = 'https://smada-api-gateway.yhanedy.workers.dev';
+const GOOGLE_CLIENT_ID = '540747878938-hlisq4adcndafl8jt6rmmuodhtii4mli.apps.googleusercontent.com';
 
 document.addEventListener('DOMContentLoaded', () => {
     const formLogin = document.getElementById('formLogin');
@@ -116,10 +117,16 @@ async function handleLogin(e) {
         const hasPiket = roleTokens.includes('piket');
         const hasBK = roleTokens.includes('bk') || roleTokens.includes('stp2k');
         const hasMapel = roleTokens.includes('mapel') || roleTokens.includes('guru') || roleTokens.includes('jurnal');
-        
-        // --- TAMBAHAN: ROLE OSIS ---
-        // Menangkap role osis_kedisiplinan, osis_ketua, osis_wakil
         const hasOsis = roleTokens.some(r => r.includes('osis'));
+
+        // =====================================================================
+        // 🔥 PROTEKSI GOOGLE UNTUK ADMIN (HANYA JIKA SINGLE ROLE ADMIN)
+        // =====================================================================
+        if (hasAdmin && !hasKepsek && !hasPiket && !hasBK && !hasMapel && !hasOsis) {
+            btnLogin.innerHTML = `<i class="fa-brands fa-google"></i> Verifikasi Admin...`;
+            verifyAdminGoogleLogin(userSession, btnLogin);
+            return; // Tahan redirect ke admin.html
+        }
 
         // JIKA HANYA OSIS (Routing Langsung tanpa modal)
         if (hasOsis && !hasAdmin && !hasBK && !hasKepsek) {
@@ -142,7 +149,7 @@ async function handleLogin(e) {
             return;
         }
 
-        // Routing tunggal (Single Role)
+        // Routing tunggal (Single Role non-Admin)
         if (hasAdminJurnal) {
             window.location.replace(`https://yhanedy.github.io/jurnalmengajar/admin-jurnal.html?sso_token=${ssoToken}`);
         } else if (hasKepsek) {
@@ -175,6 +182,65 @@ function tampilkanErrorLogin(pesan) {
     }
 }
 
+// ============================================================================
+// FUNGSI VERIFIKASI GOOGLE (TAMBAHAN BARU)
+// ============================================================================
+function verifyAdminGoogleLogin(userSession, btnLogin) {
+    if (typeof google === 'undefined') {
+        alert("Gagal memuat layanan Google. Periksa koneksi internet Anda.");
+        btnLogin.disabled = false;
+        btnLogin.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> <span>Masuk Ke Portal</span>`;
+        return;
+    }
+
+    google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (response) => {
+            try {
+                // Kirim token JWT dari Google ke Worker untuk diverifikasi emailnya
+                const res = await fetch(`${SSO_WORKER_URL}/api/auth/verify-admin-google`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ googleToken: response.credential })
+                });
+                
+                const result = await res.json();
+                
+                if (result.success) {
+                    // Email valid, izinkan masuk admin
+                    localStorage.setItem('smada_google_auth', 'true');
+                    localStorage.setItem('smada_user', JSON.stringify(userSession));
+                    window.location.replace('admin.html');
+                } else {
+                    // Email tidak terdaftar
+                    alert("Akses Ditolak: " + result.error);
+                    btnLogin.disabled = false;
+                    btnLogin.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> <span>Masuk Ke Portal</span>`;
+                }
+            } catch (error) {
+                alert("Gagal terhubung ke server verifikasi.");
+                btnLogin.disabled = false;
+                btnLogin.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> <span>Masuk Ke Portal</span>`;
+            }
+        }
+    });
+
+    // Munculkan popup
+    google.accounts.id.prompt((notification) => {
+        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+            // Fallback jika popup diblokir browser
+            btnLogin.innerHTML = '';
+            google.accounts.id.renderButton(
+                btnLogin,
+                { theme: "outline", size: "large", text: "signin_with" }
+            );
+        }
+    });
+}
+
+// ============================================================================
+// FUNGSI MODAL MULTI-ROLE
+// ============================================================================
 function tampilkanModalPilihPeran(user, roles) {
     let modal = document.getElementById('modalPilihPeranMulti');
 
@@ -194,6 +260,14 @@ function tampilkanModalPilihPeran(user, roles) {
     };
     const ssoToken = encodeURIComponent(btoa(JSON.stringify(ssoPayload)));
 
+    // Logika klik untuk tombol Admin di modal
+    const aksiAdmin = roles.hasAdmin ? `
+        <button onclick="document.getElementById('modalPilihPeranMulti').classList.add('hidden'); verifyAdminGoogleLogin(${JSON.stringify(user).replace(/"/g, '&quot;')}, document.getElementById('btn-login'))" class="w-full bg-slate-950 hover:bg-slate-900 text-yellow-300 p-3.5 rounded-2xl flex items-center justify-between shadow transition border-2 border-yellow-400 cursor-pointer">
+            <span class="flex items-center gap-2.5"><i class="fa-solid fa-shield-halved text-base text-yellow-400"></i> Panel Administrator Presensi</span>
+            <i class="fa-solid fa-arrow-right"></i>
+        </button>
+    ` : '';
+
     modal.innerHTML = `
         <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border-2 border-blue-200 text-left">
             <div class="text-center border-b pb-3 space-y-1">
@@ -210,12 +284,7 @@ function tampilkanModalPilihPeran(user, roles) {
                     </button>
                 ` : ''}
 
-                ${roles.hasAdmin ? `
-                    <button onclick="window.location.href='admin.html'" class="w-full bg-slate-950 hover:bg-slate-900 text-yellow-300 p-3.5 rounded-2xl flex items-center justify-between shadow transition border-2 border-yellow-400 cursor-pointer">
-                        <span class="flex items-center gap-2.5"><i class="fa-solid fa-shield-halved text-base text-yellow-400"></i> Panel Administrator Presensi</span>
-                        <i class="fa-solid fa-arrow-right"></i>
-                    </button>
-                ` : ''}
+                ${aksiAdmin}
 
                 ${roles.hasAdminJurnal ? `
                     <button onclick="window.location.href='https://yhanedy.github.io/jurnalmengajar/admin-jurnal.html?sso_token=${ssoToken}'" class="w-full bg-amber-700 hover:bg-amber-800 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition border border-amber-600 cursor-pointer">
