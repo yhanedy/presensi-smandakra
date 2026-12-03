@@ -3,7 +3,7 @@
    ========================================================================== */
 
 const SSO_WORKER_URL = 'https://smada-api-gateway.yhanedy.workers.dev';
-const GOOGLE_CLIENT_ID = '54074787938-hlisq4adcndaf1j6trmmuodhtli4mli.apps.googleusercontent.com'; 
+const GOOGLE_CLIENT_ID = '540747878938-hlisq4adcndafl8jt6rmmuodhtii4mli.apps.googleusercontent.com'; 
 
 document.addEventListener('DOMContentLoaded', () => {
     const formLogin = document.getElementById('formLogin');
@@ -272,7 +272,7 @@ function tampilkanModalPilihPeran(user, roles) {
 
     // Logika klik untuk tombol Admin di modal
     const aksiAdmin = roles.hasAdmin ? `
-        <button onclick="document.getElementById('modalPilihPeranMulti').classList.add('hidden'); verifyAdminGoogleLogin(${JSON.stringify(user).replace(/"/g, '&quot;')}, document.getElementById('btn-login'), 'admin.html')" class="w-full bg-slate-950 hover:bg-slate-900 text-yellow-300 p-3.5 rounded-2xl flex items-center justify-between shadow transition border-2 border-yellow-400 cursor-pointer">
+        <button onclick="document.getElementById('modalPilihPeranMulti').classList.add('hidden'); verifyAdminGoogleLogin(${JSON.stringify(user).replace(/"/g, '&quot;')}, document.getElementById('btn-login'), 'admin.html')" class="w-full bg-blue-900 hover:bg-blue-950 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition">
             <span class="flex items-center gap-2.5"><i class="fa-solid fa-shield-halved text-base text-yellow-400"></i> Panel Administrator Presensi</span>
             <i class="fa-solid fa-arrow-right"></i>
         </button>
@@ -288,7 +288,7 @@ function tampilkanModalPilihPeran(user, roles) {
 
             <div class="space-y-2.5 text-xs font-black">
                 ${roles.hasSuperAdmin ? `
-                    <button onclick="window.location.href='super-admin.html'" class="w-full bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 p-3.5 rounded-2xl flex items-center justify-between shadow-lg transition border-2 border-amber-300 cursor-pointer">
+                    <button onclick="window.location.href='super-admin.html'" class="w-full bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 p-3.5 rounded-2xl flex items-center justify-between shadow transition">
                         <span class="flex items-center gap-2.5"><i class="fa-solid fa-crown text-base text-slate-950"></i> Control Panel Super Admin</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>
@@ -297,48 +297,48 @@ function tampilkanModalPilihPeran(user, roles) {
                 ${aksiAdmin}
 
                 ${roles.hasAdminJurnal ? `
-                    <button onclick="window.location.href='https://yhanedy.github.io/jurnalmengajar/admin-jurnal.html?sso_token=${ssoToken}'" class="w-full bg-amber-700 hover:bg-amber-800 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition border border-amber-600 cursor-pointer">
+                    <button onclick="window.location.href='https://yhanedy.github.io/jurnalmengajar/admin-jurnal.html?sso_token=${ssoToken}'" class="w-full bg-amber-700 hover:bg-amber-800 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition">
                         <span class="flex items-center gap-2.5"><i class="fa-solid fa-user-shield text-base text-yellow-300"></i> Admin Control Jurnal KBM</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>
                 ` : ''}
 
                 ${roles.hasKepsek || roles.hasSuperAdmin ? `
-                    <button onclick="window.location.href='kepsek.html'" class="w-full bg-gradient-to-r from-blue-900 to-indigo-900 hover:from-blue-800 hover:to-indigo-800 text-cyan-200 p-3.5 rounded-2xl flex items-center justify-between shadow transition border-2 border-cyan-400 cursor-pointer">
+                    <button onclick="window.location.href='kepsek.html'" class="w-full bg-gradient-to-r from-blue-900 to-indigo-900 hover:from-blue-800 hover:to-indigo-800 text-cyan-200 p-3.5 rounded-2xl flex items-center justify-between shadow transition">
                         <span class="flex items-center gap-2.5"><i class="fa-solid fa-chart-line text-base text-cyan-300"></i> Dashboard Kepala Sekolah</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>
                 ` : ''}
 
                 ${roles.hasMapel || (!roles.hasPiket && !roles.hasBK && !roles.hasAdmin && !roles.hasAdminJurnal && !roles.hasKepsek && !roles.hasOsis) ? `
-                    <button onclick="window.location.href='https://yhanedy.github.io/jurnalmengajar/jurnal.html?sso_token=${ssoToken}'" class="w-full bg-blue-900 hover:bg-blue-950 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition border border-blue-700 cursor-pointer">
+                    <button onclick="window.location.href='https://yhanedy.github.io/jurnalmengajar/jurnal.html?sso_token=${ssoToken}'" class="w-full bg-blue-900 hover:bg-blue-950 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition">
                         <span class="flex items-center gap-2.5"><i class="fa-solid fa-book-bookmark text-yellow-300 text-base"></i> Portal Jurnal Mengajar Guru</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>
                 ` : ''}
 
                 ${roles.hasPiket ? `
-                    <button onclick="window.location.href='piket.html'" class="w-full bg-teal-700 hover:bg-teal-800 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition cursor-pointer">
+                    <button onclick="window.location.href='piket.html'" class="w-full bg-teal-700 hover:bg-teal-800 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition">
                         <span class="flex items-center gap-2.5"><i class="fa-solid fa-clipboard-user text-base"></i> Menu Guru Piket</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>
                 ` : ''}
 
                 ${roles.hasBK ? `
-                    <button onclick="window.location.href='bk.html'" class="w-full bg-rose-700 hover:bg-rose-800 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition cursor-pointer">
+                    <button onclick="window.location.href='bk.html'" class="w-full bg-rose-700 hover:bg-rose-800 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition">
                         <span class="flex items-center gap-2.5"><i class="fa-solid fa-triangle-exclamation text-base"></i> Menu BK & STP2K</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>
                 ` : ''}
 
                 ${roles.hasOsis ? `
-                    <button onclick="window.location.href='osis.html'" class="w-full bg-teal-600 hover:bg-teal-700 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition cursor-pointer">
+                    <button onclick="window.location.href='osis.html'" class="w-full bg-teal-600 hover:bg-teal-700 text-white p-3.5 rounded-2xl flex items-center justify-between shadow transition">
                         <span class="flex items-center gap-2.5"><i class="fa-solid fa-users-rectangle text-base"></i> Portal Kedisiplinan OSIS</span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>
                 ` : ''}
 
-                <button onclick="window.location.href='laporan-publik.html'" class="w-full bg-indigo-900 hover:bg-indigo-950 text-yellow-300 p-3.5 rounded-2xl flex items-center justify-between shadow transition border border-indigo-700 cursor-pointer">
+                <button onclick="window.location.href='laporan-publik.html'" class="w-full bg-indigo-900 hover:bg-indigo-950 text-yellow-300 p-3.5 rounded-2xl flex items-center justify-between shadow transition">
                     <span class="flex items-center gap-2.5"><i class="fa-solid fa-chart-pie text-base text-yellow-400"></i> Laporan & Rekapitulasi Publik</span>
                     <i class="fa-solid fa-arrow-right"></i>
                 </button>
